@@ -1,0 +1,18 @@
+[project]
+name = "pdf-extractor"
+version = "1.0.0"
+description = "PDF压缩包提取解析工具"
+requires-python = ">=3.9"
+dependencies = [
+    "PySide6>=6.6.0",
+    "PyMuPDF>=1.23.0",
+    "py7zr>=0.20.0",
+    "Pillow>=10.0.0",
+    "rapidocr-onnxruntime>=1.3.0",
+    "pandas>=2.0.0",
+    "openpyxl>=3.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

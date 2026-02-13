@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual Environment
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+cache/
+
+# Qt
+*.ui.backup
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+
+# Application specific
+Data/
+assets/
+debug_ocr/
+gui/settings.ini
+
+# IDE/Tool configs
+.claude/
+.trae/
+*.local.json

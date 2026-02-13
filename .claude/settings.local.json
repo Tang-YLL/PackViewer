@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/Scripts/python.exe main.py:*)",
+      "Bash(.venv/Scripts/pip install:*)",
+      "Bash(~/AppData/Local/uv/bin/uv pip install:*)",
+      "Bash(where uv)",
+      "Bash(/c/Users/L/.local/bin/uv pip install:*)",
+      "Bash(.venv/Scripts/python.exe:*)",
+      "Bash(powershell -Command \"New-Item -ItemType File -Path ''C:\\\\Users\\\\L\\\\Desktop\\\\Zip\\\\excel_processor.py'' -Force\")",
+      "Bash(powershell -Command:*)",
+      "Bash(.venv/Scripts/pythonw.exe:*)",
+      "Bash(python -m py_compile:*)",
+      "Bash(python -c:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(python:*)",
+      "Bash(ls:*)"
+    ]
+  }
+}
