@@ -563,10 +563,24 @@ class ArchiveExtractor:
         if self.temp_dir:
             cleanup_temp_dir(self.temp_dir)
 
-        # 使用专用缓存目录
+        # 使用文件hash作为缓存目录名，避免重复解压
         cache_dir = get_cache_dir()
-        import uuid
-        self.temp_dir = os.path.join(cache_dir, f"extract_{uuid.uuid4().hex[:8]}")
+        file_hash = compute_file_hash(archive_path)
+        self.temp_dir = os.path.join(cache_dir, f"extract_{file_hash}")
+
+        # 检查缓存是否已存在
+        if os.path.exists(self.temp_dir) and os.listdir(self.temp_dir):
+            # 缓存存在，直接使用
+            self.pdf_files, self.excel_files, self.image_files, _ = find_all_files(
+                self.temp_dir
+            )
+            self.all_files = self.pdf_files + self.excel_files + self.image_files
+            self.extracted_files = self.all_files.copy()
+            if progress_callback:
+                progress_callback(100, 100, "使用缓存")
+            return self.pdf_files, self.excel_files, self.image_files
+
+        # 缓存不存在，执行解压
         os.makedirs(self.temp_dir, exist_ok=True)
 
         self.extracted_files = extract_single_archive(
