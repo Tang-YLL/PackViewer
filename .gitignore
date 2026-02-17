@@ -37,6 +37,9 @@ qrc_*.cpp
 # Application specific
 Data/
 assets/
+!assets/icon.png
+!assets/icon.ico
+!assets/README.txt
 debug_ocr/
 gui/settings.ini
 

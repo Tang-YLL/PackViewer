@@ -168,6 +168,8 @@ class LoadingOverlay(QWidget):
     def show_loading(self, message: str = "加载中..."):
         """显示loading"""
         self.label.setText(message)
+        if self.parent():
+            self.setGeometry(self.parent().rect())
         self.setVisible(True)
         self.raise_()
         QApplication.processEvents()

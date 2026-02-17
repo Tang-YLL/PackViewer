@@ -30,7 +30,7 @@ from core.pdf_parser import get_pdf_info, PDFParser
 from gui.settings import get_settings
 from collections import defaultdict
 
-from ..preview import PreviewWidget
+from ..preview import PreviewWidget, LoadingOverlay
 
 
 class FileTreeEventFilter(QObject):
@@ -128,6 +128,8 @@ class FileOverviewTab(QWidget):
         self.all_file_items: List[QTreeWidgetItem] = []
         self.current_file_index: int = -1
         self.current_file_path: Optional[str] = None
+
+        self.loading_overlay = LoadingOverlay(self)
 
         # 图标
         self.pdf_icon = None
@@ -381,6 +383,7 @@ class FileOverviewTab(QWidget):
         self.file_tree.clear()
         self.all_file_items = []
         self.status_changed.emit(f"正在解压: {os.path.basename(archive_path)}")
+        self.loading_overlay.show_loading("正在解压...")
 
         from PySide6.QtWidgets import QApplication
 
@@ -393,6 +396,7 @@ class FileOverviewTab(QWidget):
             total = len(pdf_files) + len(excel_files) + len(image_files)
 
             if total == 0:
+                self.loading_overlay.hide_loading()
                 QMessageBox.information(
                     self, "提示", "压缩包中没有PDF、Excel或图片文件"
                 )
@@ -415,6 +419,8 @@ class FileOverviewTab(QWidget):
         except Exception as e:
             QMessageBox.critical(self, "错误", f"解压失败: {str(e)}")
             self.status_changed.emit(f"解压失败: {str(e)}")
+        finally:
+            self.loading_overlay.hide_loading()
 
     def _add_files_to_tree(
         self,
@@ -647,14 +653,18 @@ class FileOverviewTab(QWidget):
             self.ocr_worker.start()
         else:
             # PDF直接提取
+            self.loading_overlay.show_loading("正在提取文本...")
+            QApplication.processEvents()
             try:
                 with PDFParser(self.current_file_path) as parser:
                     text = parser.extract_all_text()
+                    self.loading_overlay.hide_loading()
                     if not text:
                         QMessageBox.warning(self, "提示", "PDF中没有可提取的文本")
                         return
                     self._show_text_dialog(text)
             except Exception as e:
+                self.loading_overlay.hide_loading()
                 QMessageBox.critical(self, "错误", f"提取失败: {str(e)}")
 
     def _on_ocr_finished(self, text: str):

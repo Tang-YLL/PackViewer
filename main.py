@@ -47,6 +47,13 @@ def main():
     from gui.unified_main_window import UnifiedMainWindow
 
     window = UnifiedMainWindow()
+
+    # 设置窗口图标
+    icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icon.png")
+    if os.path.exists(icon_path):
+        from PySide6.QtGui import QIcon
+        app.setWindowIcon(QIcon(icon_path))
+
     window.show()
 
     sys.exit(app.exec())
