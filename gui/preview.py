@@ -638,6 +638,7 @@ class PDFPreviewWidget(QWidget):
 
         self.current_pdf = pdf_path
         self.current_page = 0
+        self.rotation_angle = 0  # 重置旋转角度
         self.pdf_type = ""  # PDF类型（文本/图片）
         self.pixmap = None
         self.image_label.clear()
