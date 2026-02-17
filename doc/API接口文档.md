@@ -438,28 +438,6 @@ class MatchWorker(QThread):
 
 ---
 
-### ExtractionWorker (gui/workers.py)
-
-后台提取工作线程
-
-```python
-class ExtractionWorker(QThread):
-    progress = Signal(int, int, str)  # current, total, message
-    finished = Signal(bool, str)  # success, message
-    log = Signal(str)  # 日志消息
-
-    def __init__(self, pdf_files: List[str], excel_files: List[str], output_dir: str):
-        """初始化工作线程"""
-
-    def run(self):
-        """执行提取"""
-
-    def cancel(self):
-        """取消任务"""
-```
-
----
-
 ### MatchWorker (gui/match_worker.py)
 
 后台匹配工作线程

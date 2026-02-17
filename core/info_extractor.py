@@ -181,7 +181,7 @@ class InfoExtractor:
     def extract_from_folder_name(self, folder_name: str) -> Dict[str, Any]:
         """
         从文件夹名提取参考信息
-        :param folder_name: 文件夹名，如 ZX2602MU89N-37件-需要审核草单
+        :param folder_name: 文件夹名，如 ORDER123-10件-备注
         :return: 参考信息字典
         """
         extracted = {}

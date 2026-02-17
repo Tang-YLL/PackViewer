@@ -1,81 +1,8 @@
 """后台工作线程"""
 
 import os
-from typing import List
 
 from PySide6.QtCore import QThread, Signal
-
-from core.pdf_parser import PDFParser
-
-
-class ExtractionWorker(QThread):
-    """提取工作线程 - 后台处理PDF和Excel文件"""
-
-    progress = Signal(int, int, str)
-    finished = Signal(bool, str)
-    log = Signal(str)
-
-    def __init__(self, pdf_files: List[str], excel_files: List[str], output_dir: str):
-        super().__init__()
-        self.pdf_files = pdf_files
-        self.excel_files = excel_files
-        self.output_dir = output_dir
-        self._is_cancelled = False
-
-    def run(self):
-        """执行提取任务"""
-        try:
-            all_files = self.pdf_files + self.excel_files
-            total_files = len(all_files)
-
-            for i, file_path in enumerate(all_files):
-                if self._is_cancelled:
-                    break
-
-                file_name = os.path.basename(file_path)
-                self.log.emit(f"正在处理: {file_name}")
-
-                base_name = os.path.splitext(file_name)[0]
-                file_output_dir = os.path.join(self.output_dir, base_name)
-                os.makedirs(file_output_dir, exist_ok=True)
-
-                ext = os.path.splitext(file_path)[1].lower()
-
-                if ext == ".pdf":
-                    self.process_pdf(file_path, file_output_dir, base_name)
-                elif ext in {".xlsx", ".xls", ".xlsm"}:
-                    self.process_excel(file_path, file_output_dir, base_name)
-
-                self.progress.emit(i + 1, total_files, f"完成: {file_name}")
-
-            self.finished.emit(True, "提取完成!")
-        except Exception as e:
-            self.finished.emit(False, f"错误: {str(e)}")
-
-    def process_pdf(self, pdf_path: str, output_dir: str, base_name: str):
-        """处理PDF文件"""
-        with PDFParser(pdf_path) as parser:
-            text = parser.extract_all_text()
-            if text:
-                text_path = os.path.join(output_dir, f"{base_name}.txt")
-                with open(text_path, "w", encoding="utf-8") as f:
-                    f.write(text)
-                self.log.emit(f"  文本已保存: {base_name}.txt")
-
-            image_files = parser.save_all_as_images(output_dir)
-            self.log.emit(f"  图片已保存: {len(image_files)} 张")
-
-    def process_excel(self, excel_path: str, output_dir: str, base_name: str):
-        """处理Excel文件"""
-        import shutil
-
-        dest_path = os.path.join(output_dir, os.path.basename(excel_path))
-        shutil.copy2(excel_path, dest_path)
-        self.log.emit(f"  Excel已复制: {os.path.basename(excel_path)}")
-
-    def cancel(self):
-        """取消任务"""
-        self._is_cancelled = True
 
 
 class ExcelSummaryWorker(QThread):

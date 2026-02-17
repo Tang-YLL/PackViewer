@@ -69,7 +69,7 @@ class DocumentMatcher:
     def _extract_order_number_from_folder(self, folder_name: str) -> Optional[str]:
         """
         从文件夹名中提取订单号
-        例如: ZX2602MU89N-37件-需要审核草单 -> ZX2602MU89N
+        例如: ORDER123-10件-备注信息 -> ORDER123
         """
         if not folder_name:
             return None
@@ -77,7 +77,7 @@ class DocumentMatcher:
         # 常见的订单号模式
         # 1. 以字母开头，后跟数字（可能带有字母）
         patterns = [
-            r'^([A-Za-z]+\d+[A-Za-z0-9]*)',  # ZX2602MU89N
+            r'^([A-Za-z]+\d+[A-Za-z0-9]*)',  # 示例格式
             r'^(\d+)',  # 纯数字
             r'([A-Za-z]+\d+)',  # 字母+数字组合
         ]

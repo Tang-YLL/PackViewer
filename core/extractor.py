@@ -30,31 +30,6 @@ def compute_file_hash(file_path: str) -> str:
     return hash_md5.hexdigest()
 
 
-def cleanup_old_cache(max_age_hours: int = 24):
-    """清理超过指定小时数的旧缓存"""
-    cache_dir = get_cache_dir()
-    cleaned = 0
-    current_time = time.time()
-    max_age_seconds = max_age_hours * 3600
-
-    if os.path.exists(cache_dir):
-        try:
-            for item in os.listdir(cache_dir):
-                item_path = os.path.join(cache_dir, item)
-                try:
-                    # 检查目录的修改时间
-                    if os.path.isdir(item_path):
-                        mtime = os.path.getmtime(item_path)
-                        if current_time - mtime > max_age_seconds:
-                            shutil.rmtree(item_path)
-                            cleaned += 1
-                except Exception:
-                    pass
-        except Exception:
-            pass
-    return cleaned
-
-
 def cleanup_all_cache():
     """清理所有缓存（手动清理用）"""
     cache_dir = get_cache_dir()
@@ -184,11 +159,6 @@ def format_size(size_bytes: int) -> str:
         return f"{size_bytes / (1024 * 1024):.1f} MB"
     else:
         return f"{size_bytes / (1024 * 1024 * 1024):.1f} GB"
-
-
-def cleanup_cache_dir() -> int:
-    """清理所有缓存目录（cleanup_all_cache的别名）"""
-    return cleanup_all_cache()
 
 
 try:

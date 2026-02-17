@@ -41,23 +41,15 @@ class PDFParser:
     def get_page_image(self, page_num: int, zoom: float = 1.5) -> Optional[Image.Image]:
         if page_num < 0 or page_num >= self.page_count:
             return None
-        
+
         page = self.doc[page_num]
         mat = fitz.Matrix(zoom, zoom)
         pix = page.get_pixmap(matrix=mat)
-        
+
         img_data = pix.tobytes("png")
         img = Image.open(io.BytesIO(img_data))
         return img
-    
-    def get_page_pixmap(self, page_num: int, zoom: float = 1.5) -> Optional[fitz.Pixmap]:
-        if page_num < 0 or page_num >= self.page_count:
-            return None
-        
-        page = self.doc[page_num]
-        mat = fitz.Matrix(zoom, zoom)
-        return page.get_pixmap(matrix=mat)
-    
+
     def is_page_text_based(self, page_num: int) -> bool:
         if page_num < 0 or page_num >= self.page_count:
             return False

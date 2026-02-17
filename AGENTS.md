@@ -31,7 +31,7 @@ PySide6 桌面应用，用于从压缩包（ZIP/7z/RAR）中提取和预览 PDF/
 │   ├── __init__.py     # 包初始化
 │   ├── unified_main_window.py # 统一主窗口 (3标签页布局)
 │   ├── preview.py      # 预览组件 - PDFPreviewWidget, ExcelPreviewWidget
-│   ├── workers.py      # 后台工作线程 - ExtractionWorker
+│   ├── workers.py      # 后台工作线程 - ExcelSummaryWorker, OCRWorker
 │   ├── match_worker.py # 匹配工作线程 - MatchWorker
 │   ├── dialogs.py      # 对话框组件 - LogDialog
 │   ├── settings.py     # 设置管理
@@ -72,7 +72,7 @@ PySide6 桌面应用，用于从压缩包（ZIP/7z/RAR）中提取和预览 PDF/
 | 主窗口 | gui/unified_main_window.py | `UnifiedMainWindow` |
 | 文件总览 | gui/tabs/file_overview_tab.py | `FileOverviewTab` |
 | Excel汇总 | gui/tabs/excel_summary_tab.py | `ExcelSummaryTab` |
-| 提取工作器 | gui/workers.py | `ExtractionWorker` |
+| 汇总工作器 | gui/workers.py | `ExcelSummaryWorker`, `OCRWorker` |
 | 匹配工作器 | gui/match_worker.py | `MatchWorker` |
 | 预览组件 | gui/preview.py | `PDFPreviewWidget`, `ExcelPreviewWidget` |
 | 对话框 | gui/dialogs.py | `LogDialog` |
@@ -111,7 +111,7 @@ mypy .
 6. **文件拖拽**: 实现 `dragEnterEvent`, `dropEvent`
 7. **窗口状态持久化**: QSettings 保存/恢复
 8. **中文文件名修复**: `_fix_garbled_filename()` 修复ZIP中文乱码
-9. **后台工作线程**: ExtractionWorker、MatchWorker
+9. **后台工作线程**: ExcelSummaryWorker, OCRWorker, MatchWorker
 10. **高DPI支持**: `QT_ENABLE_HIGHDPI_SCALING=1`
 
 ## Conventions
