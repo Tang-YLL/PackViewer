@@ -51,7 +51,7 @@ class SettingsDialog(QDialog):
         # 缓存大小限制
         self.cache_limit_spin = QSpinBox()
         self.cache_limit_spin.setRange(100, 10000)
-        self.cache_limit_spin.setValue(self.settings.value("cache_limit_mb", 500, type=int))
+        self.cache_limit_spin.setValue(self.settings.value("cache_limit_mb", 100, type=int))
         self.cache_limit_spin.setSuffix(" MB")
         self.cache_limit_spin.setToolTip("超过此大小后自动清理最旧的缓存")
         form.addRow("缓存大小限制:", self.cache_limit_spin)

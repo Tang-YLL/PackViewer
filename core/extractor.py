@@ -5,14 +5,17 @@ import shutil
 import subprocess
 import hashlib
 import time
+import sys
 from pathlib import Path
 from typing import List, Tuple, Optional, Callable, Set
 
 
 def get_cache_dir() -> str:
     """获取专用缓存目录"""
-    # 在应用目录下创建cache文件夹
-    app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if getattr(sys, 'frozen', False):
+        app_dir = os.path.dirname(sys.executable)
+    else:
+        app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     cache_dir = os.path.join(app_dir, "cache")
     os.makedirs(cache_dir, exist_ok=True)
     return cache_dir
@@ -122,7 +125,7 @@ def get_cache_dirs_info() -> List[Tuple[str, float, int]]:
 
 
 def cleanup_cache_by_size(
-    max_size_mb: int = 500,
+    max_size_mb: int = 100,
     cleanup_ratio: float = 0.8,
     protected_dirs: Set[str] = None
 ) -> Tuple[int, int]:

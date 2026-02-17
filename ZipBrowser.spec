@@ -1,9 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_data_files
+from datetime import datetime
 
 datas = []
 datas += collect_data_files('rapidocr_onnxruntime')
 datas += collect_data_files('py7zr', include_py_files=False)
+
+VERSION = "1.0.0"
+BUILD_TIME = datetime.now().strftime("%Y%m%d_%H%M")
+EXE_NAME = f"ZipBrowser_{VERSION}_{BUILD_TIME}"
 
 a = Analysis(
     ['main.py'],
@@ -26,7 +31,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='ZipBrowser',
+    name=EXE_NAME,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

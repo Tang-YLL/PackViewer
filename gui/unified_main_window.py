@@ -1,8 +1,6 @@
 """统一主窗口 - 2标签页布局（文件总览 | 数据合并）"""
 
 import os
-import glob
-import tempfile
 from typing import Optional, List
 
 from PySide6.QtCore import Signal, Qt
@@ -50,7 +48,7 @@ def clean_all_temp_cache(protected_dir: str = None) -> tuple:
     )
 
     settings = get_settings()
-    cache_limit_mb = settings.value("cache_limit_mb", 500, type=int)
+    cache_limit_mb = settings.value("cache_limit_mb", 100, type=int)
     auto_cleanup = settings.value("auto_cleanup_on_startup", True, type=bool)
 
     protected = {protected_dir} if protected_dir else set()
@@ -59,16 +57,6 @@ def clean_all_temp_cache(protected_dir: str = None) -> tuple:
         cleanup_ratio=0.8,
         protected_dirs=protected
     )
-
-    temp_dir = tempfile.gettempdir()
-    pattern = os.path.join(temp_dir, "pdf_extractor_*")
-    for path in glob.glob(pattern):
-        try:
-            import shutil
-            shutil.rmtree(path)
-            cleaned += 1
-        except Exception:
-            pass
 
     return cleaned, freed
 
@@ -215,6 +203,10 @@ class UnifiedMainWindow(QMainWindow):
         clean_action.triggered.connect(self._clean_cache)
         tools_menu.addAction(clean_action)
 
+        open_cache_action = QAction("打开缓存路径", self)
+        open_cache_action.triggered.connect(self._open_cache_dir)
+        tools_menu.addAction(open_cache_action)
+
         settings_action = QAction("设置...", self)
         settings_action.setShortcut("Ctrl+,")
         settings_action.triggered.connect(self._show_settings)
@@ -295,6 +287,16 @@ class UnifiedMainWindow(QMainWindow):
                 f"已清理 {cleaned} 个缓存目录\n释放空间: {format_size(freed)}"
             )
             self.add_log(f"手动清理: 清理了 {cleaned} 个缓存目录，释放 {format_size(freed)}")
+
+    def _open_cache_dir(self):
+        """打开缓存目录"""
+        from core.extractor import get_cache_dir
+        import os
+        
+        cache_dir = get_cache_dir()
+        if not os.path.exists(cache_dir):
+            os.makedirs(cache_dir, exist_ok=True)
+        os.startfile(cache_dir)
 
     def _show_settings(self):
         """显示设置对话框"""
