@@ -298,3 +298,7 @@ class ExcelSummaryTab(QWidget):
 
     def get_summary(self) -> Optional[SummaryTable]:
         return self.summary
+
+    def cleanup(self):
+        """清理资源"""
+        self.archive_extractor.cleanup()
