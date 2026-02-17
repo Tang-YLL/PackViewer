@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
 echo Building ZipBrowser...
-pyinstaller --clean ZipBrowser.spec
+.venv\Scripts\pyinstaller.exe --clean ZipBrowser.spec
 echo Done!
 pause

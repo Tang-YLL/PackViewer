@@ -47,3 +47,9 @@ gui/settings.ini
 .claude/
 .trae/
 *.local.json
+
+# Code signing
+*.pfx
+*.pvk
+*.cer
+*.spc
