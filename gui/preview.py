@@ -1083,18 +1083,18 @@ class ExcelPreviewWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         toolbar = QHBoxLayout()
-        self.info_label = QLabel("请选择Excel文件进行预览")
-        self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        toolbar.addWidget(self.info_label, stretch=1)
-
-        toolbar.addStretch()
-
         self.goto_highlight_btn = QPushButton("📍一般贸易")
         self.goto_highlight_btn.setToolTip("跳转到「一般贸易」列")
         self.goto_highlight_btn.setVisible(False)
         self.goto_highlight_btn.setMaximumWidth(100)
         self.goto_highlight_btn.clicked.connect(self._goto_highlight_column)
         toolbar.addWidget(self.goto_highlight_btn)
+
+        toolbar.addStretch()
+
+        self.info_label = QLabel("请选择Excel文件进行预览")
+        self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        toolbar.addWidget(self.info_label, stretch=1)
 
         layout.addLayout(toolbar)
 
