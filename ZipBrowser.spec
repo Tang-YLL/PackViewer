@@ -6,7 +6,7 @@ datas = []
 datas += collect_data_files('rapidocr_onnxruntime')
 datas += collect_data_files('py7zr', include_py_files=False)
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 BUILD_TIME = datetime.now().strftime("%Y%m%d_%H%M")
 EXE_NAME = f"ZipBrowser_{VERSION}_{BUILD_TIME}"
 

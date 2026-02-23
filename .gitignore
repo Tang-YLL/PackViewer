@@ -53,3 +53,5 @@ gui/settings.ini
 *.pvk
 *.cer
 *.spc
+
+settings.ini

@@ -248,13 +248,15 @@ class UnifiedMainWindow(QMainWindow):
         self.status_path_label.setText(file_path)
         self.add_log(f"选中: {file_path}")
 
-    def _on_files_extracted(self, pdf_count: int, excel_count: int, folder_count: int):
+    def _on_files_extracted(self, pdf_count: int, excel_count: int, folder_count: int, other_count: int):
         """文件解压完成后更新tab右上角统计"""
         parts = []
         if pdf_count > 0:
             parts.append(f"{pdf_count} PDF")
         if excel_count > 0:
             parts.append(f"{excel_count} Excel")
+        if other_count > 0:
+            parts.append(f"{other_count} 其他")
         if folder_count > 0:
             parts.append(f"{folder_count} 文件夹")
 
@@ -363,7 +365,7 @@ class UnifiedMainWindow(QMainWindow):
             self,
             "关于",
             "<h3>压缩包浏览器</h3>"
-            "<p>版本: 1.0.0</p>"
+            "<p>版本: 1.0.1</p>"
             "<p>用于快速解压和处理压缩包中的PDF、Excel和图片文件。</p>"
             "<hr>"
             "<p><b>主要功能:</b></p>"

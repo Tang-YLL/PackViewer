@@ -23,6 +23,7 @@ class ExcelSummaryWorker(QThread):
         import os
         import time
         import openpyxl
+        from core.excel_processor import ExcelProcessor
         from core.summary_model import SummaryTable, SummaryRow
 
         log_file = open("debug_excel.log", "w", encoding="utf-8")
@@ -62,6 +63,8 @@ class ExcelSummaryWorker(QThread):
                     break
 
                 file_name = os.path.basename(excel_path)
+                ext = os.path.splitext(excel_path)[1].lower()
+
                 dbg(f"[FILE {idx + 1}/{total}] 开始读取: {file_name}")
                 t_file = time.time()
                 self.progress.emit(
@@ -71,107 +74,75 @@ class ExcelSummaryWorker(QThread):
                 )
 
                 try:
-                    t_read = time.time()
-                    
-                    import pandas as pd
-                    
-                    dbg(f"[DEBUG] {file_name} 开始pandas读取...")
-                    df = pd.read_excel(excel_path, header=None, dtype=str)
-                    dbg(f"[DEBUG] {file_name} pandas读取完成，开始dropna...")
-                    df = df.dropna(how="all")
-                    df = df.dropna(axis=1, how="all")
-                    dbg(f"[DEBUG] {file_name} dropna完成")
-                    
-                    if df.empty:
-                        dbg(f"[SKIP] 文件为空: {file_name}")
-                        continue
-                    
-                    first_row = int(df.index.min())
-                    last_row = int(df.index.max())
-                    first_col = int(df.columns.min())
-                    last_col = int(df.columns.max())
-                    dbg(f"[DEBUG] {file_name} 数据范围: 行{first_row}-{last_row}, 列{first_col}-{last_col}")
-                    
-                    dbg(f"[DEBUG] {file_name} 开始openpyxl加载...")
-                    wb = openpyxl.load_workbook(excel_path, data_only=True)
-                    ws = wb.active
-                    dbg(f"[DEBUG] {file_name} openpyxl加载完成")
-                    
-                    dbg(f"[DEBUG] {file_name} 开始读取合并单元格...")
-                    merged_map = {}
-                    for merged_range in ws.merged_cells.ranges:
-                        min_r = merged_range.min_row - 1
-                        max_r = merged_range.max_row - 1
-                        min_c = merged_range.min_col - 1
-                        max_c = merged_range.max_col - 1
-                        for r in range(min_r, max_r + 1):
-                            for c in range(min_c, max_c + 1):
-                                merged_map[(r, c)] = (min_r, min_c)
-                    dbg(f"[DEBUG] {file_name} 合并单元格读取完成，共{len(merged_map)}个映射")
-                    
-                    dbg(f"[DEBUG] {file_name} 开始读取表头...")
-                    headers = []
-                    for c in range(first_col, last_col + 1):
-                        cell_key = (first_row, c)
-                        if cell_key in merged_map:
-                            actual_r, actual_c = merged_map[cell_key]
-                            cell = ws.cell(row=actual_r + 1, column=actual_c + 1)
-                        else:
-                            cell = ws.cell(row=first_row + 1, column=c + 1)
-                        headers.append(str(cell.value) if cell.value is not None else "")
-                    
-                    if not summary.original_headers:
-                        summary.original_headers = headers
+                    # 使用 ExcelProcessor 支持 .xls 和 .xlsx
+                    with ExcelProcessor() as processor:
+                        if not processor.load_excel(excel_path):
+                            dbg(f"[ERROR] 无法加载: {file_name}")
+                            continue
 
-                    col_trade = None
-                    for i, header in enumerate(headers):
-                        header_lower = header.lower()
-                        if '一般贸易' in header_lower or '贸易类型' in header_lower:
-                            col_trade = i
-                            break
+                        # 获取表头
+                        max_col = processor._get_max_column()
+                        headers = []
+                        for c in range(1, max_col + 1):
+                            value = processor.get_cell_value(1, c)
+                            headers.append(str(value) if value is not None else "")
 
-                    if summary.col_is_general_trade == -1 and col_trade:
-                        summary.col_is_general_trade = col_trade
+                        if not summary.original_headers:
+                            summary.original_headers = headers
 
-                    has_yes = False
-                    has_no = False
-                    
-                    if col_trade:
-                        for r in range(first_row + 1, last_row + 1):
-                            cell_key = (r, first_col + col_trade)
-                            if cell_key in merged_map:
-                                actual_r, actual_c = merged_map[cell_key]
-                                cell = ws.cell(row=actual_r + 1, column=actual_c + 1)
-                            else:
-                                cell = ws.cell(row=r + 1, column=first_col + col_trade + 1)
-                            
-                            val_str = str(cell.value).strip() if cell.value is not None else ""
-                            if val_str in ['是', 'Yes', 'YES', 'yes', '√', '✓']:
-                                has_yes = True
-                            elif val_str in ['否', 'No', 'NO', 'no']:
-                                has_no = True
-                            if has_yes and has_no:
+                        # 查找一般贸易列
+                        col_trade = None
+                        for i, header in enumerate(headers):
+                            header_lower = header.lower()
+                            if '一般贸易' in header_lower or '贸易类型' in header_lower:
+                                col_trade = i + 1  # ExcelProcessor 使用 1-based 索引
                                 break
 
-                        if has_yes:
-                            yes_files.append(excel_path)
-                            dbg(f"[MATCH] {file_name} 一般贸易=是")
-                        elif has_no:
-                            no_files.append(excel_path)
-                            dbg(f"[MATCH] {file_name} 一般贸易=否")
+                        if summary.col_is_general_trade == -1 and col_trade:
+                            summary.col_is_general_trade = col_trade
+
+                        has_yes = False
+                        has_no = False
+
+                        if col_trade:
+                            # 获取实际数据范围，避免处理大量空行
+                            first_row, last_row, first_col, last_col = processor.get_data_range()
+                            dbg(f"[DEBUG] {file_name} 数据范围: 行{first_row}-{last_row}, 列{first_col}-{last_col}")
+
+                            if first_row == 0 or last_row == 0:
+                                dbg(f"[SKIP] 文件为空: {file_name}")
+                                no_files.append(excel_path)
+                            else:
+                                # 只读取数据范围内的行
+                                for row_idx in range(first_row + 1, last_row + 1):
+                                    col_name = headers[col_trade - 1]
+                                    value = processor.get_cell_value(row_idx, col_trade)
+                                    val_str = str(value).strip() if value is not None else ""
+                                    if val_str in ['是', 'Yes', 'YES', 'yes', '√', '✓']:
+                                        has_yes = True
+                                    elif val_str in ['否', 'No', 'NO', 'no']:
+                                        has_no = True
+                                    if has_yes and has_no:
+                                        break
+
+                                if has_yes:
+                                    yes_files.append(excel_path)
+                                    dbg(f"[MATCH] {file_name} 一般贸易=是")
+                                elif has_no:
+                                    no_files.append(excel_path)
+                                    dbg(f"[MATCH] {file_name} 一般贸易=否")
+                                else:
+                                    no_files.append(excel_path)
+                                    dbg(f"[SKIP] {file_name} 无一般贸易数据，归入否")
                         else:
                             no_files.append(excel_path)
-                            dbg(f"[SKIP] {file_name} 无一般贸易数据，归入否")
-                    else:
-                        no_files.append(excel_path)
-                        dbg(f"[SKIP] {file_name} 无一般贸易列，归入否")
-                    
-                    wb.close()
+                            dbg(f"[SKIP] {file_name} 无一般贸易列，归入否")
 
-                    dbg(f"[TIME] {file_name} 解析耗时: {time.time() - t_read:.2f}秒")
+                    dbg(f"[TIME] {file_name} 解析耗时: {time.time() - t_file:.2f}秒")
 
                 except Exception as e:
-                    dbg(f"[ERROR] 读取 {file_name} 失败: {str(e)}")
+                    import traceback
+                    dbg(f"[ERROR] 读取 {file_name} 失败: {str(e)}\n{traceback.format_exc()}")
                     continue
 
             dbg(f"[DONE] 总耗时: {time.time() - t0:.2f}秒")

@@ -515,12 +515,13 @@ def extract_single_archive(
     return extractor(filepath, extract_dir, progress_callback)
 
 
-def find_all_files(directory: str) -> Tuple[List[str], List[str], List[str], List[str]]:
-    """查找所有PDF、Excel、图片和压缩包文件"""
+def find_all_files(directory: str) -> Tuple[List[str], List[str], List[str], List[str], List[str]]:
+    """查找所有PDF、Excel、图片、压缩包和其他文件"""
     pdf_files = []
     excel_files = []
     image_files = []
     archive_files = []
+    other_files = []  # 不支持的文件类型
 
     for root, dirs, files in os.walk(directory):
         for file in files:
@@ -535,8 +536,11 @@ def find_all_files(directory: str) -> Tuple[List[str], List[str], List[str], Lis
                 image_files.append(filepath)
             elif ext in ARCHIVE_EXTENSIONS:
                 archive_files.append(filepath)
+            else:
+                # 非压缩包的其他文件
+                other_files.append(filepath)
 
-    return pdf_files, excel_files, image_files, archive_files
+    return pdf_files, excel_files, image_files, archive_files, other_files
 
 
 def cleanup_temp_dir(directory: str):
@@ -554,6 +558,7 @@ class ArchiveExtractor:
         self.pdf_files = []
         self.excel_files = []
         self.image_files = []
+        self.other_files = []  # 不支持的文件类型
         self.all_files = []
 
     def extract(
@@ -571,10 +576,10 @@ class ArchiveExtractor:
         # 检查缓存是否已存在
         if os.path.exists(self.temp_dir) and os.listdir(self.temp_dir):
             # 缓存存在，直接使用
-            self.pdf_files, self.excel_files, self.image_files, _ = find_all_files(
+            self.pdf_files, self.excel_files, self.image_files, _, self.other_files = find_all_files(
                 self.temp_dir
             )
-            self.all_files = self.pdf_files + self.excel_files + self.image_files
+            self.all_files = self.pdf_files + self.excel_files + self.image_files + self.other_files
             self.extracted_files = self.all_files.copy()
             if progress_callback:
                 progress_callback(100, 100, "使用缓存")
@@ -589,10 +594,10 @@ class ArchiveExtractor:
 
         self._extract_nested_archives()
 
-        self.pdf_files, self.excel_files, self.image_files, _ = find_all_files(
+        self.pdf_files, self.excel_files, self.image_files, _, self.other_files = find_all_files(
             self.temp_dir
         )
-        self.all_files = self.pdf_files + self.excel_files + self.image_files
+        self.all_files = self.pdf_files + self.excel_files + self.image_files + self.other_files
 
         return self.pdf_files, self.excel_files, self.image_files
 
@@ -601,7 +606,7 @@ class ArchiveExtractor:
         processed = set()
 
         for depth in range(max_depth):
-            _, _, _, archive_files = find_all_files(self.temp_dir)
+            _, _, _, archive_files, _ = find_all_files(self.temp_dir)
             new_archives = [f for f in archive_files if f not in processed]
 
             if not new_archives:
@@ -631,6 +636,9 @@ class ArchiveExtractor:
     def get_image_files(self) -> List[str]:
         return self.image_files
 
+    def get_other_files(self) -> List[str]:
+        return self.other_files
+
     def get_all_files(self) -> List[str]:
         return self.all_files
 
@@ -645,4 +653,5 @@ class ArchiveExtractor:
             self.pdf_files = []
             self.excel_files = []
             self.image_files = []
+            self.other_files = []
             self.all_files = []

@@ -119,7 +119,7 @@ class FileOverviewTab(QWidget):
     # 信号：通知主窗口更新状态
     status_changed = Signal(str)
     path_selected = Signal(str)  # 文件/文件夹路径选中
-    files_extracted = Signal(int, int, int)  # pdf_count, excel_count, folder_count
+    files_extracted = Signal(int, int, int, int)  # pdf_count, excel_count, folder_count, other_count
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -357,7 +357,7 @@ class FileOverviewTab(QWidget):
 
         # 更新状态
         self.status_changed.emit("已清空")
-        self.files_extracted.emit(0, 0, 0)
+        self.files_extracted.emit(0, 0, 0, 0)
 
     def _count_folders(self) -> int:
         """统计文件夹数量"""
@@ -393,12 +393,13 @@ class FileOverviewTab(QWidget):
             pdf_files, excel_files, image_files = self.archive_extractor.extract(
                 archive_path
             )
-            total = len(pdf_files) + len(excel_files) + len(image_files)
+            other_files = self.archive_extractor.get_other_files()
+            total = len(pdf_files) + len(excel_files) + len(image_files) + len(other_files)
 
             if total == 0:
                 self.loading_overlay.hide_loading()
                 QMessageBox.information(
-                    self, "提示", "压缩包中没有PDF、Excel或图片文件"
+                    self, "提示", "压缩包中没有文件"
                 )
                 return
 
@@ -407,13 +408,13 @@ class FileOverviewTab(QWidget):
             root_item = QTreeWidgetItem(self.file_tree, [f"📦 {archive_name}"])
             root_item.setExpanded(True)
 
-            self._add_files_to_tree(root_item, pdf_files, excel_files, image_files)
+            self._add_files_to_tree(root_item, pdf_files, excel_files, image_files, other_files)
 
             # 统计信息
-            total_files = len(pdf_files) + len(excel_files) + len(image_files)
+            total_files = len(pdf_files) + len(excel_files) + len(image_files) + len(other_files)
             folder_count = self._count_folders()
 
-            self.files_extracted.emit(len(pdf_files), len(excel_files), folder_count)
+            self.files_extracted.emit(len(pdf_files), len(excel_files), folder_count, len(other_files))
             self.status_changed.emit(f"已解压 {total_files} 个文件")
 
         except Exception as e:
@@ -428,6 +429,7 @@ class FileOverviewTab(QWidget):
         pdf_files: List[str],
         excel_files: List[str],
         image_files: List[str],
+        other_files: List[str],
     ):
         """按文件夹组织文件树"""
         all_files = []
@@ -437,6 +439,8 @@ class FileOverviewTab(QWidget):
             all_files.append((f, "excel"))
         for f in image_files:
             all_files.append((f, "image"))
+        for f in other_files:
+            all_files.append((f, "other"))
 
         folders = defaultdict(list)
         for file_path, file_type in all_files:
@@ -448,6 +452,7 @@ class FileOverviewTab(QWidget):
         root_pdfs = [f for f, t in folders[""] if t == "pdf"]
         root_excels = [f for f, t in folders[""] if t == "excel"]
         root_images = [f for f, t in folders[""] if t == "image"]
+        root_others = [f for f, t in folders[""] if t == "other"]
 
         if root_pdfs:
             pdf_item = QTreeWidgetItem(parent, [f"📄 PDF ({len(root_pdfs)})"])
@@ -469,6 +474,13 @@ class FileOverviewTab(QWidget):
             image_item.setExpanded(True)
             for fp in root_images:
                 self._add_file_item(image_item, fp, "image")
+
+        if root_others:
+            other_item = QTreeWidgetItem(parent, [f"📦 其他 ({len(root_others)})"])
+            other_item.setToolTip(0, f"其他文件 ({len(root_others)} 个)")
+            other_item.setExpanded(True)
+            for fp in root_others:
+                self._add_file_item(other_item, fp, "other")
 
         # 子文件夹
         for folder_name in sorted(folders.keys()):

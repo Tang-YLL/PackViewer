@@ -1,6 +1,6 @@
 [project]
 name = "pdf-extractor"
-version = "1.0.0"
+version = "1.0.1"
 description = "PDF压缩包提取解析工具"
 requires-python = ">=3.9"
 dependencies = [

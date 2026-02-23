@@ -3,7 +3,7 @@ Excel处理器 - 处理Excel文件，支持合并单元格和筛选
 """
 import os
 import re
-from typing import List, Dict, Optional, Any, Callable
+from typing import List, Dict, Optional, Any, Callable, Tuple
 from dataclasses import dataclass
 
 try:
@@ -12,6 +12,12 @@ try:
     HAS_OPENPYXL = True
 except ImportError:
     HAS_OPENPYXL = False
+
+try:
+    import xlrd
+    HAS_XLRD = True
+except ImportError:
+    HAS_XLRD = False
 
 from .extractor import ArchiveExtractor
 from .summary_model import SummaryTable, SummaryRow
@@ -40,19 +46,49 @@ class ExcelProcessor:
         self.merged_ranges: List[MergedRange] = []
         self.workbook = None
         self.worksheet = None
+        self._is_xls = False  # 标记是否为.xls格式
+        self._xls_rows = 0
+        self._xls_cols = 0
 
     def load_excel(self, excel_path: str) -> bool:
-        """加载Excel文件"""
+        """加载Excel文件（自动识别.xlsx/.xls格式）"""
+        ext = os.path.splitext(excel_path)[1].lower()
+
+        if ext == ".xls":
+            return self._load_xls(excel_path)
+        else:
+            return self._load_xlsx(excel_path)
+
+    def _load_xlsx(self, excel_path: str) -> bool:
+        """使用openpyxl加载.xlsx文件"""
         if not HAS_OPENPYXL:
             raise ImportError("openpyxl未安装，请运行: pip install openpyxl")
 
         try:
+            self._is_xls = False
             self.workbook = openpyxl.load_workbook(excel_path, data_only=True)
             self.worksheet = self.workbook.active
             self._cache_merged_ranges()
             return True
         except Exception as e:
             print(f"加载Excel失败: {e}")
+            return False
+
+    def _load_xls(self, excel_path: str) -> bool:
+        """使用xlrd加载.xls文件"""
+        if not HAS_XLRD:
+            raise ImportError("xlrd未安装，请运行: pip install xlrd")
+
+        try:
+            self._is_xls = True
+            self.workbook = xlrd.open_workbook(excel_path)
+            self.worksheet = self.workbook.sheet_by_index(0)
+            self._xls_rows = self.worksheet.nrows
+            self._xls_cols = self.worksheet.ncols
+            self.merged_ranges = []  # .xls不支持合并单元格
+            return True
+        except Exception as e:
+            print(f"加载.xls失败: {e}")
             return False
 
     def _cache_merged_ranges(self):
@@ -79,6 +115,15 @@ class ExcelProcessor:
         if not self.worksheet:
             return None
 
+        if self._is_xls:
+            # xlrd使用0-based索引
+            if row < 1 or col < 1:
+                return None
+            try:
+                return self.worksheet.cell_value(row - 1, col - 1)
+            except Exception:
+                return None
+
         cell = self.worksheet.cell(row, col)
 
         # 如果是合并单元格，返回合并范围的值
@@ -90,13 +135,66 @@ class ExcelProcessor:
 
         return cell.value
 
+    def _get_max_column(self) -> int:
+        """获取最大列数"""
+        if self._is_xls:
+            return self._xls_cols
+        return self.worksheet.max_column
+
+    def _get_max_row(self) -> int:
+        """获取最大行数"""
+        if self._is_xls:
+            return self._xls_rows
+        return self.worksheet.max_row
+
+    def get_data_range(self) -> Tuple[int, int, int, int]:
+        """获取实际数据范围（跳过全空行和全空列）
+
+        返回: (first_row, last_row, first_col, last_col)
+        """
+        if not self.worksheet:
+            return 0, 0, 0, 0
+
+        max_col = self._get_max_column()
+        max_row = self._get_max_row()
+
+        # 找出有数据的列
+        first_col = max_col + 1
+        last_col = 0
+        for col in range(1, max_col + 1):
+            for row in range(1, max_row + 1):
+                value = self.get_cell_value(row, col)
+                if value is not None and str(value).strip() != "":
+                    first_col = min(first_col, col)
+                    last_col = max(last_col, col)
+                    break
+
+        # 找出有数据的行
+        first_row = max_row + 1
+        last_row = 0
+        for row in range(1, max_row + 1):
+            for col in range(1, max_col + 1):
+                value = self.get_cell_value(row, col)
+                if value is not None and str(value).strip() != "":
+                    first_row = min(first_row, row)
+                    last_row = max(last_row, row)
+                    break
+
+        if first_col > max_col or last_col < 1:
+            return 0, 0, 0, 0
+        if first_row > max_row or last_row < 1:
+            return 0, 0, 0, 0
+
+        return first_row, last_row, first_col, last_col
+
     def find_column_by_keywords(self, keywords: List[str]) -> Optional[int]:
         """根据关键词查找列索引"""
         if not self.worksheet:
             return None
 
         # 从第一行查找表头
-        for col in range(1, self.worksheet.max_column + 1):
+        max_col = self._get_max_column()
+        for col in range(1, max_col + 1):
             header_value = self.get_cell_value(1, col)
             if header_value:
                 header_str = str(header_value).lower()
@@ -121,13 +219,16 @@ class ExcelProcessor:
         rows = []
         headers = []
 
+        max_col = self._get_max_column()
+        max_row = self._get_max_row()
+
         # 获取表头
-        for col in range(1, self.worksheet.max_column + 1):
+        for col in range(1, max_col + 1):
             value = self.get_cell_value(1, col)
             headers.append(str(value) if value is not None else f"列{col}")
 
         # 获取数据行
-        for row_idx in range(2, min(self.worksheet.max_row + 1, max_rows + 1)):
+        for row_idx in range(2, min(max_row + 1, max_rows + 1)):
             row_data = {}
             for col_idx, header in enumerate(headers, start=1):
                 value = self.get_cell_value(row_idx, col_idx)
@@ -143,7 +244,8 @@ class ExcelProcessor:
 
         # 找到表头行
         headers = []
-        for col in range(1, self.worksheet.max_column + 1):
+        max_col = self._get_max_column()
+        for col in range(1, max_col + 1):
             value = self.get_cell_value(1, col)
             headers.append(str(value) if value is not None else f"列{col}")
 
@@ -160,10 +262,13 @@ class ExcelProcessor:
     def close(self):
         """关闭工作簿"""
         if self.workbook:
-            self.workbook.close()
+            # xlrd 没有 close 方法
+            if not self._is_xls and hasattr(self.workbook, 'close'):
+                self.workbook.close()
             self.workbook = None
             self.worksheet = None
             self.merged_ranges = []
+            self._is_xls = False
 
     def __enter__(self):
         return self
@@ -197,10 +302,14 @@ class SummaryExcelBuilder:
                 raise ValueError(f"无法加载Excel文件: {excel_path}")
 
             # 设置标题
-            summary.title = self.excel_processor.worksheet.title
+            if self.excel_processor._is_xls:
+                summary.title = self.excel_processor.worksheet.name
+            else:
+                summary.title = self.excel_processor.worksheet.title
 
             # 获取表头
-            for col in range(1, self.excel_processor.worksheet.max_column + 1):
+            max_col = self.excel_processor._get_max_column()
+            for col in range(1, max_col + 1):
                 value = self.excel_processor.get_cell_value(1, col)
                 summary.original_headers.append(str(value) if value else "")
 
@@ -292,7 +401,8 @@ class SummaryExcelBuilder:
 
                     # 获取表头（只用一次）
                     if not summary.original_headers:
-                        for col in range(1, processor.worksheet.max_column + 1):
+                        max_col = processor._get_max_column()
+                        for col in range(1, max_col + 1):
                             value = processor.get_cell_value(1, col)
                             summary.original_headers.append(
                                 str(value) if value else f"列{col}"

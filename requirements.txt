@@ -37,6 +37,10 @@ pandas>=2.0.0
 # 支持汇总表构建和合并单元格处理
 openpyxl>=3.1.0
 
+# 旧版Excel (.xls) 支持
+# openpyxl只支持.xlsx，xlrd用于读取.xls格式
+xlrd>=2.0.1
+
 # 打包工具
 # 用于将应用打包为独立可执行文件
 pyinstaller>=6.0.0

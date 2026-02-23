@@ -65,6 +65,13 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
+try:
+    import xlrd
+
+    HAS_XLRD = True
+except ImportError:
+    HAS_XLRD = False
+
 # 支持的图片扩展名
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".tif", ".webp"}
 
@@ -1126,6 +1133,112 @@ class ExcelPreviewWidget(QWidget):
             excel_path: Excel文件路径
             highlight_keywords: 需要高亮的列名关键词列表（如["一般贸易"]）
         """
+        ext = os.path.splitext(excel_path)[1].lower()
+
+        # .xls 使用 xlrd，.xlsx/.xlsm 使用 openpyxl
+        if ext == ".xls":
+            self._load_xls(excel_path, highlight_keywords)
+        else:
+            self._load_xlsx(excel_path, highlight_keywords)
+
+    def _load_xls(self, excel_path: str, highlight_keywords: List[str] = None):
+        """使用 xlrd 加载 .xls 文件"""
+        self.loading_overlay.show_loading("正在加载Excel...")
+
+        if not HAS_XLRD:
+            self.info_label.setText("需要安装xlrd库才能预览.xls文件")
+            self.table.setVisible(False)
+            self.loading_overlay.hide_loading()
+            return
+
+        self.info_label.setText("加载中...")
+        self.info_label.setVisible(True)
+        self.table.setVisible(False)
+        QApplication.processEvents()
+
+        try:
+            workbook = xlrd.open_workbook(excel_path)
+            worksheet = workbook.sheet_by_index(0)
+
+            rows = worksheet.nrows
+            cols = worksheet.ncols
+
+            if rows == 0 or cols == 0:
+                self.info_label.setText("Excel文件为空")
+                self.table.setVisible(False)
+                self.loading_overlay.hide_loading()
+                return
+
+            # 获取表头
+            headers = []
+            for c in range(cols):
+                val = worksheet.cell_value(0, c)
+                headers.append(str(val) if val != "" else f"列{c + 1}")
+
+            # 查找高亮列
+            self.highlight_column = None
+            if highlight_keywords:
+                for col_idx, header in enumerate(headers):
+                    header_str = str(header) if header else ""
+                    for keyword in highlight_keywords:
+                        if keyword.lower() in header_str.lower():
+                            self.highlight_column = col_idx
+                            break
+                    if self.highlight_column is not None:
+                        break
+
+            self.goto_highlight_btn.setVisible(self.highlight_column is not None)
+
+            # 填充表格
+            preview_rows = rows - 1  # 减去表头
+            preview_cols = cols
+
+            self.table.setRowCount(preview_rows)
+            self.table.setColumnCount(preview_cols)
+            self.table.setHorizontalHeaderLabels(headers)
+
+            highlight_bg = QColor(255, 243, 205)
+            highlight_fg = QColor(133, 100, 4)
+
+            for row_idx in range(1, rows):
+                for col_idx in range(cols):
+                    val = worksheet.cell_value(row_idx, col_idx)
+                    item = QTableWidgetItem(str(val) if val != "" else "")
+                    if self.highlight_column is not None and col_idx == self.highlight_column:
+                        item.setBackground(highlight_bg)
+                        item.setForeground(highlight_fg)
+                        font = item.font()
+                        font.setBold(True)
+                        item.setFont(font)
+                    self.table.setItem(row_idx - 1, col_idx, item)
+                self.table.resizeRowToContents(row_idx - 1)
+                if self.table.rowHeight(row_idx - 1) < 30:
+                    self.table.setRowHeight(row_idx - 1, 30)
+                if row_idx % 200 == 0:
+                    QApplication.processEvents()
+
+            for col in range(min(preview_cols, 15)):
+                self.table.resizeColumnToContents(col)
+                if self.table.columnWidth(col) < 80:
+                    self.table.setColumnWidth(col, 80)
+                if self.table.columnWidth(col) > 300:
+                    self.table.setColumnWidth(col, 300)
+
+            info_text = f"已加载 {preview_rows} 行 x {preview_cols} 列"
+            if self.highlight_column is not None:
+                info_text += f" | 已标记「{headers[self.highlight_column]}」列"
+            self.info_label.setText(info_text)
+            self.info_label.setVisible(False)
+            self.table.setVisible(True)
+            self.loading_overlay.hide_loading()
+
+        except Exception as e:
+            self.info_label.setText(f"加载Excel失败: {str(e)}")
+            self.table.setVisible(False)
+            self.loading_overlay.hide_loading()
+
+    def _load_xlsx(self, excel_path: str, highlight_keywords: List[str] = None):
+        """使用 openpyxl 加载 .xlsx/.xlsm 文件"""
         self.loading_overlay.show_loading("正在加载Excel...")
 
         if not HAS_OPENPYXL:
@@ -1834,6 +1947,63 @@ class PlaceholderWidget(QWidget):
         layout.addWidget(content)
 
 
+class UnsupportedPreviewWidget(QWidget):
+    """不支持的文件预览组件"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.current_file = None
+        self.init_ui()
+
+    def init_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.icon_label = QLabel("📄")
+        self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        font = self.icon_label.font()
+        font.setPointSize(48)
+        self.icon_label.setFont(font)
+
+        self.msg_label = QLabel("暂不支持此文件格式")
+        self.msg_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.msg_label.setStyleSheet("font-size: 16px; color: #666;")
+
+        self.filename_label = QLabel("")
+        self.filename_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.filename_label.setStyleSheet("font-size: 14px; color: #999;")
+
+        self.open_btn = QPushButton("用系统程序打开")
+        self.open_btn.clicked.connect(self._open_with_system)
+
+        layout.addWidget(self.icon_label)
+        layout.addWidget(self.msg_label)
+        layout.addWidget(self.filename_label)
+        layout.addSpacing(20)
+        layout.addWidget(self.open_btn)
+        layout.addStretch()
+
+    def load_file(self, file_path: str):
+        """加载文件信息"""
+        self.current_file = file_path
+        filename = os.path.basename(file_path)
+        self.filename_label.setText(filename)
+
+    def _open_with_system(self):
+        """用系统默认程序打开文件"""
+        if self.current_file and os.path.exists(self.current_file):
+            try:
+                import platform
+                if platform.system() == "Windows":
+                    os.startfile(self.current_file)
+                else:
+                    import subprocess
+                    subprocess.run(["open", self.current_file] if platform.system() == "Darwin" else ["xdg-open", self.current_file])
+            except Exception as e:
+                from PySide6.QtWidgets import QMessageBox
+                QMessageBox.warning(self, "打开失败", f"无法打开文件: {str(e)}")
+
+
 class PreviewWidget(QWidget):
     """预览组件包装器 - 根据文件类型切换预览"""
 
@@ -1852,11 +2022,13 @@ class PreviewWidget(QWidget):
         self.pdf_preview = PDFPreviewWidget()
         self.excel_preview = ExcelPreviewWidget()
         self.image_preview = ImagePreviewWidget()
+        self.unsupported_preview = UnsupportedPreviewWidget()
 
         self.stacked_widget.addWidget(self.placeholder)  # index 0
         self.stacked_widget.addWidget(self.pdf_preview)  # index 1
         self.stacked_widget.addWidget(self.excel_preview)  # index 2
         self.stacked_widget.addWidget(self.image_preview)  # index 3
+        self.stacked_widget.addWidget(self.unsupported_preview)  # index 4
 
         self.stacked_widget.setCurrentIndex(0)
 
@@ -1880,6 +2052,10 @@ class PreviewWidget(QWidget):
         elif ext in IMAGE_EXTENSIONS:
             self.stacked_widget.setCurrentIndex(3)
             self.image_preview.load_image(file_path)
+        else:
+            # 不支持的文件类型，显示系统打开选项
+            self.stacked_widget.setCurrentIndex(4)
+            self.unsupported_preview.load_file(file_path)
 
     def clear(self):
         """清空预览，还原到初始状态"""
